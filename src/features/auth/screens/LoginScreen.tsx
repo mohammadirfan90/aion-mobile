@@ -16,8 +16,8 @@ import { useLogin } from '@/features/auth/hooks';
 import { loginSchema } from '@/features/auth/schemas';
 import { useTheme } from '@/theme';
 
-// Forgot password enabled so users can reset credentials
-const SHOW_FORGOT_PASSWORD = true;
+// Password reset is off until emailed codes work (B-02) and the real flow is wired (P2-16).
+const SHOW_FORGOT_PASSWORD: boolean = false;
 
 export function LoginScreen() {
   const theme = useTheme();
