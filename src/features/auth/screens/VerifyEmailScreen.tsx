@@ -34,8 +34,6 @@ export function VerifyEmailScreen() {
 
   const handleVerify = async (codeToVerify?: string) => {
     const code = codeToVerify ?? otp.join('');
-    if (code.length < 6) return;
-
     clearError();
     const success = await verify(code);
     if (success) {
@@ -43,6 +41,11 @@ export function VerifyEmailScreen() {
       // Landing destination after verification per SPEC/SCREENS.md
       router.replace('/(auth)/login');
     }
+  };
+
+  const handleSkip = () => {
+    showToast('Email verification skipped', 'info');
+    router.replace('/(auth)/login');
   };
 
   const handleResend = async () => {
@@ -139,15 +142,21 @@ export function VerifyEmailScreen() {
             ) : null}
           </View>
 
-          {/* Primary Verify button */}
-          <View style={{ marginTop: theme.spacing.four }}>
+          {/* Primary Verify & Skip buttons */}
+          <View style={{ marginTop: theme.spacing.four, gap: theme.spacing.three }}>
             <Button
               label="Verify"
               size="lg"
               fullWidth
               loading={isLoading}
-              disabled={otp.join('').length < 6}
               onPress={() => handleVerify()}
+            />
+            <Button
+              label="Skip verification for now"
+              variant="secondary"
+              size="md"
+              fullWidth
+              onPress={handleSkip}
             />
           </View>
         </View>

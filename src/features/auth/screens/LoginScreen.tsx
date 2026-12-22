@@ -14,11 +14,10 @@ import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
 import { useLogin } from '@/features/auth/hooks';
 import { loginSchema } from '@/features/auth/schemas';
-import { env } from '@/lib/env';
 import { useTheme } from '@/theme';
 
-// Password reset needs emailed codes (B-02); until P2-16 the link is mock-only.
-const SHOW_FORGOT_PASSWORD = env.useMocks;
+// Forgot password enabled so users can reset credentials
+const SHOW_FORGOT_PASSWORD = true;
 
 export function LoginScreen() {
   const theme = useTheme();

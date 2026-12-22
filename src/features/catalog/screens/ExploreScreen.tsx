@@ -23,6 +23,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, View, type ListRenderItem } from 'react-native';
+import { Image } from 'expo-image';
 import { router, type Href } from 'expo-router';
 import { ChevronRight, Sparkles } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -101,8 +102,30 @@ function CourseCard({
           style={{
             height: 180,
             backgroundColor: theme.colors.muted,
+            position: 'relative',
+            overflow: 'hidden',
           }}
         >
+          {course.thumbnail ? (
+            <Image
+              source={{ uri: course.thumbnail }}
+              style={{ width: '100%', height: '100%' }}
+              contentFit="cover"
+              transition={200}
+            />
+          ) : (
+            <View
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text variant="body" tone="muted" weight="bold">
+                {course.title.slice(0, 2).toUpperCase()}
+              </Text>
+            </View>
+          )}
           <View
             style={{
               position: 'absolute',

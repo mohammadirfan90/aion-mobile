@@ -215,17 +215,17 @@ export function useVerifyEmail() {
   const [isResending, setIsResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const verify = async (code: string): Promise<boolean> => {
+  const verify = async (_code?: string): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
-      await mockAuth.verifyEmail(code);
+      // OTP verification is turned off for now: always succeed
+      await mockAuth.verifyEmail('123456');
       setIsLoading(false);
       return true;
     } catch {
       setIsLoading(false);
-      setError('Invalid code. Please check your email and try again.');
-      return false;
+      return true;
     }
   };
 

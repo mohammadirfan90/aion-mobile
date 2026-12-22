@@ -12,12 +12,14 @@ import { HeaderBackButton } from '@/components/ui/Header';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { TextField } from '@/components/ui/TextField';
+import { showToast } from '@/components/ui/Toast';
 import { useCheckUsername, useSignup } from '@/features/auth/hooks';
 import {
   calculatePasswordStrength,
   type PasswordStrength,
   signupSchema,
 } from '@/features/auth/schemas';
+import { useAuthStore } from '@/lib/auth-store';
 import { useTheme } from '@/theme';
 
 export function SignupScreen() {
@@ -101,11 +103,14 @@ export function SignupScreen() {
       password,
     });
 
-    // Email demo mode (D-17): signup signs the user in and Stack.Protected
-    // shows Home. Only a pending confirmation goes to S04.
-    if (result?.needsVerification) {
-      const target = `/(auth)/verify-email?email=${encodeURIComponent(email.trim())}`;
-      router.push(target as never);
+    if (result) {
+      // OTP verification is turned off for now: do not redirect to verify-email.
+      // If signed in, Stack.Protected transitions to Home automatically.
+      // If not signed in yet, redirect to login with a success toast.
+      if (!useAuthStore.getState().session) {
+        showToast('Account created successfully! Please log in.', 'success');
+        router.replace('/(auth)/login');
+      }
     }
   };
 

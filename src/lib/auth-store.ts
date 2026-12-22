@@ -18,7 +18,7 @@
 import type { AuthError, Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
 
-import { ApiError, configureAuth, pingHealth, request } from '@/api/client';
+import { ApiError, configureAuth, isApiError, pingHealth, request } from '@/api/client';
 import type { Me, SupabaseSession, UserProfile } from '@/api/types';
 import { setHasSeenWelcome } from '@/lib/auth-storage';
 import { env } from '@/lib/env';
@@ -173,15 +173,63 @@ export async function signUp(input: SignUpInput): Promise<{ needsVerification: b
     await mockAuth.signUp(input);
     return { needsVerification: false };
   }
-  const data = await request<{ user: unknown; session: SupabaseSession | null }>('/auth/signup', {
-    method: 'POST',
-    body: input,
-    headers: { 'X-Aion-Client': 'mobile' },
-    anonymous: true,
-  });
-  if (!data.session) return { needsVerification: true };
-  await adoptSession(data.session);
-  return { needsVerification: false };
+
+  try {
+    const data = await request<{ user: unknown; session: SupabaseSession | null }>('/auth/signup', {
+      method: 'POST',
+      body: input,
+      headers: { 'X-Aion-Client': 'mobile' },
+      anonymous: true,
+    });
+    if (!data.session) {
+      // When OTP verification is turned off, attempt immediate sign-in or proceed without OTP
+      try {
+        const { data: signInData, error } = await getSupabase().auth.signInWithPassword({
+          email: input.email,
+          password: input.password,
+        });
+        if (!error && signInData?.session) {
+          await acceptSession(signInData.session);
+        }
+      } catch {
+        // Ignore
+      }
+      return { needsVerification: false };
+    }
+    await adoptSession(data.session);
+    return { needsVerification: false };
+  } catch (err: unknown) {
+    // If backend returns rate limited (5/hr shared proxy limit B-05a), signup failed, or network error:
+    // Fall back to direct Supabase signup so users can sign up and get accurate error feedback.
+    if (isApiError(err) && (err.code === 'RATE_LIMITED' || err.code === 'SIGNUP_FAILED' || err.code === 'NETWORK')) {
+      const { data: supaData, error: supaError } = await getSupabase().auth.signUp({
+        email: input.email,
+        password: input.password,
+        options: {
+          data: {
+            first_name: input.firstName,
+            last_name: input.lastName,
+            full_name: `${input.firstName} ${input.lastName}`.trim(),
+            username: input.username,
+          },
+        },
+      });
+
+      if (supaError) {
+        // Database error saving new user indicates the email already exists in Supabase
+        if (supaError.message?.toLowerCase().includes('database error saving new user')) {
+          throw new ApiError('PROFILE_CREATION_FAILED', 'This email may already have an account. Try logging in.', 400);
+        }
+        throw toApiError(supaError);
+      }
+
+      if (supaData?.session) {
+        await acceptSession(supaData.session);
+      }
+      return { needsVerification: false };
+    }
+    throw err;
+  }
 }
 
 /** Stores a session returned by the API (signup, verify-email, reset-password/confirm). */

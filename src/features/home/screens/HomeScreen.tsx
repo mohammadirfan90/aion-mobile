@@ -26,6 +26,7 @@ import {
   type ListRenderItem,
 } from 'react-native';
 import { router, type Href } from 'expo-router';
+import { Image } from 'expo-image';
 import { BookOpen, GraduationCap, Layers, Play, Search, Sparkles } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -120,8 +121,22 @@ function CourseCarouselCard({
             backgroundColor: theme.colors.muted,
             alignItems: 'center',
             justifyContent: 'center',
+            position: 'relative',
+            overflow: 'hidden',
           }}
         >
+          {course.thumbnail ? (
+            <Image
+              source={{ uri: course.thumbnail }}
+              style={{ width: '100%', height: '100%' }}
+              contentFit="cover"
+              transition={200}
+            />
+          ) : (
+            <Text tone="muted" variant="caption">
+              No image
+            </Text>
+          )}
           {badge ? (
             <View
               style={{
@@ -137,9 +152,6 @@ function CourseCarouselCard({
               <Text variant="tiny">{badge}</Text>
             </View>
           ) : null}
-          <Text tone="muted" variant="caption">
-            {course.thumbnail ? '' : 'No image'}
-          </Text>
         </View>
         <View style={{ padding: theme.spacing.three, gap: theme.spacing.two }}>
           <Text variant="bodyStrong" numberOfLines={2}>
