@@ -168,7 +168,7 @@ Done means:
 
 | ID | Task | Owner | Status | Depends | Notes |
 |---|---|---|---|---|---|
-| P4-01 | `eas.json` (development, preview APK, production); real Aion app icon and splash. | Irfan | todo | Phase 2 | |
+| P4-01 | `eas.json` (development, preview APK, production); real Aion app icon and splash. | Irfan | doing | Phase 2 | Icon and splash done by Maria, 2026-12-23. `eas.json` is left. |
 | P4-02 | Production env values; build the preview APK. | Irfan | todo | P4-01, B-04 | |
 | P4-03 | Final README: features, screenshots, architecture, setup, demo accounts. | Maria | todo | P4-02 | |
 | P4-04 | Demo video (2–4 min walkthrough). | Maria | todo | P4-02 | |

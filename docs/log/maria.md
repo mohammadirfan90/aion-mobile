@@ -2,6 +2,14 @@
 
 Newest entries on top. Format is in [../TRACKER.md](../TRACKER.md#how-to-use-this-file).
 
+## 2026-12-23 — P4-01 (icon and splash)
+- Did: replaced Expo's sample icon with the Aion logo: app icon, Android adaptive and monochrome icons, splash and favicon, all generated from `assets/brand/icon-1024.png`.
+- Changed files: `app.json`, `assets/images/*`, `docs/TRACKER.md`.
+- Decisions/notes: white adaptive background, no background image. iOS now uses the shared `icon.png`. Run `npx expo prebuild` to pick up the new icons in an existing `android/` folder.
+- Quality gates: `node scripts/verify.mjs check` 8/8.
+- Next: `eas.json` (Irfan).
+- Blockers: none.
+
 ## 2026-12-23 — P2-18
 - Did: forum credibility. Admins can verify posts and replies; authors get "Instructor" or "Completed this course"; your own posts and replies can't be upvoted, and you can't accept your own reply (admins can). Replies show the solution, then verified, then most upvoted.
 - Changed files: `src/features/community/*`, `src/api/types.ts`, `src/lib/errors.ts`, `src/mocks/fixtures/forum.ts`, `api/openapi.json`, `docs/API.md`, `docs/TRACKER.md`.
