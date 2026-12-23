@@ -2,6 +2,13 @@
 
 Newest entries on top. Format is in [../TRACKER.md](../TRACKER.md#how-to-use-this-file).
 
+## 2026-12-23 — P2-18
+- Did: forum credibility. Admins can verify posts and replies; authors get "Instructor" or "Completed this course"; your own posts and replies can't be upvoted, and you can't accept your own reply (admins can). Replies show the solution, then verified, then most upvoted.
+- Changed files: `src/features/community/*`, `src/api/types.ts`, `src/lib/errors.ts`, `src/mocks/fixtures/forum.ts`, `api/openapi.json`, `docs/API.md`, `docs/TRACKER.md`.
+- Decisions/notes: the new fields are optional in the app, so it still works with the current server. No downvotes. Reputation points are left for later.
+- Next: put the server branch and migration 0018 live, then check against the real API.
+- Blockers: server release.
+
 ## 2026-10-15 — P2-14
 - Did: certificates were already on `request()`. Type fix: `VerifiedCertificate` has no `enabled` and does have `isOwner` (API §14); the mock matches. S29's verify call is anonymous, so a stale token never triggers a refresh on the public page. `verifyLink()` builds the "Verify online" URL from the relative `verifyUrl` (absolute URLs pass through), with tests alongside `normalizeCertificateCode`. S28's states (`INCOMPLETE`, `FORBIDDEN`, `NOT_FOUND`, `enabled: false`) were already mapped by code.
 - Quality gates: tsc, lint, 92 tests.

@@ -18,6 +18,7 @@ export function UpvotePill({
 }: {
   count: number;
   active: boolean;
+  /** Leave out to show the count only (your own post or reply). */
   onPress?: () => void;
   small?: boolean;
 }) {
@@ -28,9 +29,9 @@ export function UpvotePill({
       onPress={onPress}
       disabled={!onPress}
       hitSlop={6}
-      accessibilityRole="button"
-      accessibilityLabel={`${active ? 'Remove upvote' : 'Upvote'}, ${count} ${count === 1 ? 'upvote' : 'upvotes'}`}
-      accessibilityState={{ selected: active }}
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={`${onPress ? (active ? 'Remove upvote, ' : 'Upvote, ') : ''}${count} ${count === 1 ? 'upvote' : 'upvotes'}`}
+      accessibilityState={{ selected: active, disabled: !onPress }}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
@@ -41,7 +42,7 @@ export function UpvotePill({
         borderWidth: 1,
         borderColor: active ? theme.colors.primary : theme.colors.border,
         backgroundColor: active ? theme.colors.primary : theme.colors.muted,
-        opacity: pressed ? 0.75 : 1,
+        opacity: !onPress ? 0.6 : pressed ? 0.75 : 1,
       })}
     >
       <ArrowUp size={small ? 14 : 16} color={fg} strokeWidth={2.5} />

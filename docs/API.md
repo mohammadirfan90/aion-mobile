@@ -411,7 +411,8 @@ type ForumPost = { id: UUID; userId: UUID; title: string; content: string; image
   category: string; courseId: UUID | null; chapterId: UUID | null; lessonId: UUID | null;
   isPinned: boolean; isSolved: boolean; viewsCount: number; upvotesCount: number; repliesCount: number;
   lastReplyAt: Timestamp | null; createdAt: Timestamp; updatedAt: Timestamp;
-  author: { id: UUID; name: string | null; avatarUrl: string | null; role: string | null } | null;
+  author: { id: UUID; name: string | null; avatarUrl: string | null; role: string | null; completedCourse: boolean } | null;
+  verifiedAt: Timestamp | null; verifiedBy: UUID | null;
   course: { id: UUID; title: string; slug: string } | null; lesson: { id: UUID; title: string; type: string } | null;
   hasUpvoted: boolean };
 ```
@@ -425,9 +426,13 @@ Error: `FORUM_POST_NOT_FOUND`.
 ```ts
 data: Array<{ id: UUID; postId: UUID; userId: UUID; parentId: UUID | null; content: string; isSolution: boolean;
   upvotesCount: number; createdAt: Timestamp; updatedAt: Timestamp;
-  author: { id: UUID; name: string; avatarUrl: string | null; role: string }; hasUpvoted: boolean }>
+  verifiedAt: Timestamp | null; verifiedBy: UUID | null;
+  author: { id: UUID; name: string; avatarUrl: string | null; role: string; completedCourse: boolean }; hasUpvoted: boolean }>
 ```
-Flat: the solution first, then oldest first. Thread on the device by `parentId`. A missing post returns `[]`, not
+`completedCourse`: the author finished the course the post is linked to. `verifiedAt`: an admin vouched for it; it
+is cleared when the author edits the title, content or image.
+
+Flat: the solution, then verified, then most upvoted, then oldest first. Thread on the device by `parentId`. A missing post returns `[]`, not
 404.
 
 ### Writes (auth)
@@ -440,9 +445,12 @@ Flat: the solution first, then oldest first. Thread on the device by `parentId`.
 | `POST /forum/posts/{id}/replies` (201) | `{ content /*2–5000*/; parentId? }` | reply row |
 | `POST /forum/posts/{id}/upvote` | – | `{ upvoted: boolean; count: number }` (toggles) |
 | `POST /forum/replies/{replyId}/upvote` | – | `{ upvoted: boolean; count: number }` (toggles) |
-| `POST /forum/replies/{replyId}/solution` (post owner, admin or instructor) | `{ postId }` | `{ success: true }`; clears any other solution on the post |
+| `POST /forum/replies/{replyId}/solution` (post owner, admin or instructor) | `{ postId }` | `{ success: true }`; clears any other solution on the post. `CANNOT_ACCEPT_OWN_REPLY` (403) for your own reply unless you are an admin |
+| `POST /forum/posts/{id}/verify` and `POST /forum/replies/{replyId}/verify` (admin) | `{ verified: boolean }` | `{ verifiedAt: Timestamp \| null }` |
 
-All writes share the 60/h content bucket (§1). Upvoting a reply that doesn't exist returns 500, not 404 (B-05f).
+All writes share the 60/h content bucket (§1). Upvoting your own post or reply returns `CANNOT_VOTE_OWN_CONTENT` (403); a
+missing reply returns `FORUM_REPLY_NOT_FOUND` (404). These rules, `completedCourse` and verification need the server
+branch `feat/forum-credibility` and its migration 0018 (P2-18).
 
 ---
 

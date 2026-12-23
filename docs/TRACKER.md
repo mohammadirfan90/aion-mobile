@@ -145,6 +145,7 @@ Done means:
 | P2-13 | Wire S25–S27: profile, edit profile with avatar upload, change password, logout. | Maria | done | P2-03, P2-05 | 2026-10-15: server limits (headline 150, bio 1000, goals 1000); `/users/me` reads and edits sync the auth store (`setCurrentMe`). |
 | P2-14 | Wire S28–S29: certificate and verification. | Maria | done | P2-03 | 2026-10-15: `VerifiedCertificate` type fixed (no `enabled`, has `isOwner`); S29 verify is anonymous; `verifyLink()` for the relative `verifyUrl` (+3 tests). |
 | P2-15 | Switch mocks off by default; do a full pass against the real API; record any missing endpoints as B-05x. | Irfan + Maria | todo | P2-04…P2-14 | |
+| P2-18 | Forum credibility: "Verified by instructor" (admins), author badges, no self-votes or self-accepted solutions, most trusted replies first. | Maria | doing | P2-11 | 2026-12-23: built against mocks and the server branch `feat/forum-credibility`. Done once that branch and its migration 0018 are live and checked in the app. |
 
 ## Phase 3: Native features & polish
 

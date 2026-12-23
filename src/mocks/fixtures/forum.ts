@@ -21,6 +21,7 @@ import type {
   UpdateForumPostBody,
   UpvoteResult,
   UUID,
+  VerifyResult,
 } from '@/api/types';
 
 /** The signed-in user the mock acts as. */
@@ -43,7 +44,7 @@ const TOM = '55555555-5555-5555-5555-555555555555';
 const people: Record<UUID, ForumAuthor & { name: string; role: string }> = {
   [ME]: { id: ME, name: 'Sara Student', avatarUrl: null, role: 'student' },
   [IVY]: { id: IVY, name: 'Ivy Instructor', avatarUrl: null, role: 'admin' },
-  [LEO]: { id: LEO, name: 'Leo Park', avatarUrl: null, role: 'student' },
+  [LEO]: { id: LEO, name: 'Leo Park', avatarUrl: null, role: 'student', completedCourse: true },
   [AMINA]: { id: AMINA, name: 'Amina Yusuf', avatarUrl: null, role: 'student' },
   [TOM]: { id: TOM, name: 'Tom Becker', avatarUrl: null, role: 'student' },
 };
@@ -79,7 +80,7 @@ function reply(r: Omit<ReplyRow, 'author' | 'updatedAt' | 'isSolution' | 'upvote
     isSolution: false,
     upvotesCount: 0,
     updatedAt: r.createdAt,
-    author: { id: a.id, name: a.name, avatarUrl: a.avatarUrl, role: a.role },
+    author: { ...a },
     ...r,
   };
 }
@@ -269,6 +270,7 @@ let replies: ReplyRow[] = [
     userId: LEO,
     parentId: 'fr000006-0000-0000-0000-000000000006',
     content: 'Just an array of dates in localStorage, then I count consecutive days.',
+    verifiedAt: ago(30),
     createdAt: ago(90),
   }),
   reply({
@@ -397,12 +399,18 @@ export function getMockForumPost(id: UUID, viewerId: UUID | null): ForumPostItem
   return toItem(row, viewerId);
 }
 
-/** Flat: the solution first, then oldest first (API §10). */
+/** Flat: solution, verified, most upvoted, then oldest first (API §10). */
 export function getMockForumReplies(postId: UUID, viewerId: UUID | null): ForumReplyItem[] {
   findPost(postId);
   return replies
     .filter((r) => r.postId === postId)
-    .sort((a, b) => Number(b.isSolution) - Number(a.isSolution) || a.createdAt.localeCompare(b.createdAt))
+    .sort(
+      (a, b) =>
+        Number(b.isSolution) - Number(a.isSolution) ||
+        Number(!!b.verifiedAt) - Number(!!a.verifiedAt) ||
+        b.upvotesCount - a.upvotesCount ||
+        a.createdAt.localeCompare(b.createdAt),
+    )
     .map((r) => ({ ...r, author: { ...r.author }, hasUpvoted: !!viewerId && upvotes.has(`${viewerId}:${r.id}`) }));
 }
 
@@ -494,6 +502,7 @@ function toggle(key: string, current: number): UpvoteResult {
 
 export function toggleMockPostUpvote(postId: UUID, viewerId: UUID): UpvoteResult {
   const row = findPost(postId);
+  if (row.userId === viewerId) throw codedError('CANNOT_VOTE_OWN_CONTENT', 'Your own post');
   const result = toggle(`${viewerId}:${postId}`, row.upvotesCount);
   row.upvotesCount = result.count;
   return result;
@@ -501,19 +510,34 @@ export function toggleMockPostUpvote(postId: UUID, viewerId: UUID): UpvoteResult
 
 export function toggleMockReplyUpvote(replyId: UUID, viewerId: UUID): UpvoteResult {
   const row = replies.find((r) => r.id === replyId);
-  if (!row) throw codedError('NOT_FOUND', 'Reply not found');
+  if (!row) throw codedError('FORUM_REPLY_NOT_FOUND', 'Reply not found');
+  if (row.userId === viewerId) throw codedError('CANNOT_VOTE_OWN_CONTENT', 'Your own reply');
   const result = toggle(`${viewerId}:${replyId}`, row.upvotesCount);
   row.upvotesCount = result.count;
   return result;
+}
+
+/** Admin only, like the real endpoint. */
+export function setMockVerified(
+  target: 'posts' | 'replies',
+  id: UUID,
+  verified: boolean,
+  viewerRole: string,
+): VerifyResult {
+  if (viewerRole !== 'admin') throw codedError('FORBIDDEN', 'Only instructors can verify');
+  const row = target === 'posts' ? findPost(id) : replies.find((r) => r.id === id);
+  if (!row) throw codedError('FORUM_REPLY_NOT_FOUND', 'Reply not found');
+  row.verifiedAt = verified ? new Date().toISOString() : null;
+  return { verifiedAt: row.verifiedAt };
 }
 
 /** Only the post owner may mark a solution; it also marks the post solved. */
 export function markMockSolution(replyId: UUID, postId: UUID, viewerId: UUID): { success: true } {
   const row = findPost(postId);
   if (row.userId !== viewerId) throw codedError('FORBIDDEN', 'Only the author can mark a solution');
-  if (!replies.some((r) => r.id === replyId && r.postId === postId)) {
-    throw codedError('NOT_FOUND', 'Reply not found');
-  }
+  const target = replies.find((r) => r.id === replyId && r.postId === postId);
+  if (!target) throw codedError('FORUM_REPLY_NOT_FOUND', 'Reply not found');
+  if (target.userId === viewerId) throw codedError('CANNOT_ACCEPT_OWN_REPLY', 'Your own reply');
   replies = replies.map((r) => (r.postId === postId ? { ...r, isSolution: r.id === replyId } : r));
   row.isSolved = true;
   return { success: true };

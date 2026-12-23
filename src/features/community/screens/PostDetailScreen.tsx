@@ -29,6 +29,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Controller, useForm } from 'react-hook-form';
 import {
   ArrowUp,
+  BadgeCheck,
   BookOpen,
   ChevronLeft,
   CircleCheck,
@@ -56,8 +57,9 @@ import { useTheme, type Theme } from '@/theme';
 import { OptionSheet } from '../components/OptionSheet';
 import { CategoryTag } from '../components/PostCard';
 import { PostImage } from '../components/PostImage';
+import { VerifiedBadge } from '../components/VerifiedBadge';
 import { ReplyCountPill, UpvotePill } from '../components/VoteButton';
-import { roleBadge, timeAgo } from '../format';
+import { authorBadge, timeAgo } from '../format';
 import {
   useCreateReply,
   useCurrentUser,
@@ -67,6 +69,7 @@ import {
   useMarkSolution,
   usePostUpvote,
   useReplyUpvote,
+  useSetVerified,
   useUpdatePost,
 } from '../hooks';
 import { editPostSchema, REPLY_MAX, replySchema, TITLE_MAX, type EditPostForm } from '../schemas';
@@ -78,7 +81,9 @@ interface Thread {
 
 /**
  * Threads the flat reply list one level deep. The solution always sits on top
- * as its own thread; deeper replies join their top-level ancestor's thread.
+ * as its own thread, then verified replies; deeper replies join their top-level
+ * ancestor's thread. The rest keep the server's order (most upvoted first), so
+ * a thread doesn't jump while you vote.
  */
 function buildThreads(replies: ForumReplyItem[]): Thread[] {
   const byId = new Map(replies.map((r) => [r.id, r]));
@@ -105,7 +110,10 @@ function buildThreads(replies: ForumReplyItem[]): Thread[] {
   }
   const byTime = (a: ForumReplyItem, b: ForumReplyItem) => a.createdAt.localeCompare(b.createdAt);
   return roots
-    .sort((a, b) => Number(b.isSolution) - Number(a.isSolution) || byTime(a, b))
+    .sort(
+      (a, b) =>
+        Number(b.isSolution) - Number(a.isSolution) || Number(!!b.verifiedAt) - Number(!!a.verifiedAt),
+    )
     .map((reply) => ({ reply, children: (children.get(reply.id) ?? []).sort(byTime) }));
 }
 
@@ -123,6 +131,7 @@ export function PostDetailScreen() {
   const upvote = usePostUpvote();
   const replyUpvote = useReplyUpvote(postId);
   const markSolution = useMarkSolution(postId);
+  const setVerified = useSetVerified(postId);
   const createReply = useCreateReply(postId);
   const deletePost = useDeletePost(postId);
   const updatePost = useUpdatePost(postId);
@@ -136,7 +145,10 @@ export function PostDetailScreen() {
   const post = postQ.data ?? null;
   const isOwner = !!post && post.userId === me.id;
   // The post owner or an admin (the teacher) may mark a solution (INTEGRATION.md #24).
-  const canSolve = isOwner || me.role === 'admin';
+  const isAdmin = me.role === 'admin';
+  const canSolve = isOwner || isAdmin;
+  // Nobody accepts their own reply, except an admin.
+  const canAccept = (r: ForumReplyItem) => canSolve && !r.isSolution && (isAdmin || r.userId !== me.id);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -231,6 +243,17 @@ export function PostDetailScreen() {
       onError: (e) => showToast(friendlyError(errorCode(e)), 'error'),
     });
 
+  const onToggleVerified = (replyId: string | null, verified: boolean) =>
+    setVerified.mutate(
+      { replyId, verified },
+      {
+        onSuccess: () => showToast(verified ? 'Marked as verified' : 'Verification removed', 'success'),
+        onError: (e) => showToast(friendlyError(errorCode(e)), 'error'),
+      },
+    );
+  const isVerifying = (replyId: string | null) =>
+    setVerified.isPending && setVerified.variables?.replyId === replyId;
+
   const onSend = () => {
     const parsed = replySchema.safeParse({ content: draft });
     if (!parsed.success) {
@@ -306,10 +329,24 @@ export function PostDetailScreen() {
 
         {post.imageUrl ? <PostImage uri={post.imageUrl} label={`Image attached to ${post.title}`} /> : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.two }}>
-          <UpvotePill count={post.upvotesCount} active={post.hasUpvoted} onPress={onUpvotePost} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: theme.spacing.two }}>
+          <UpvotePill
+            count={post.upvotesCount}
+            active={post.hasUpvoted}
+            onPress={isOwner ? undefined : onUpvotePost}
+          />
           <ReplyCountPill count={repliesTotal} />
+          {isAdmin ? (
+            <VerifyButton
+              verified={!!post.verifiedAt}
+              busy={isVerifying(null)}
+              subject="post"
+              onPress={() => onToggleVerified(null, !post.verifiedAt)}
+              theme={theme}
+            />
+          ) : null}
           <View style={{ flex: 1 }} />
+          {post.verifiedAt ? <VerifiedBadge /> : null}
           {post.isSolved ? <Badge label="Solved" tone="success" /> : null}
         </View>
 
@@ -351,9 +388,11 @@ export function PostDetailScreen() {
                 <ReplyRow
                   reply={reply}
                   isPostAuthor={reply.userId === post.userId}
-                  canMarkSolution={canSolve && !reply.isSolution}
+                  canMarkSolution={canAccept(reply)}
                   marking={markSolution.isPending && markSolution.variables === reply.id}
-                  onUpvote={() => onUpvoteReply(reply.id)}
+                  onUpvote={reply.userId === me.id ? undefined : () => onUpvoteReply(reply.id)}
+                  onToggleVerified={isAdmin ? () => onToggleVerified(reply.id, !reply.verifiedAt) : undefined}
+                  verifying={isVerifying(reply.id)}
                   onReply={() => setReplyTo(reply)}
                   onMarkSolution={() => onMarkSolution(reply)}
                   theme={theme}
@@ -374,9 +413,11 @@ export function PostDetailScreen() {
                         reply={child}
                         nested
                         isPostAuthor={child.userId === post.userId}
-                        canMarkSolution={canSolve && !child.isSolution}
+                        canMarkSolution={canAccept(child)}
                         marking={markSolution.isPending && markSolution.variables === child.id}
-                        onUpvote={() => onUpvoteReply(child.id)}
+                        onUpvote={child.userId === me.id ? undefined : () => onUpvoteReply(child.id)}
+                        onToggleVerified={isAdmin ? () => onToggleVerified(child.id, !child.verifiedAt) : undefined}
+                        verifying={isVerifying(child.id)}
                         onReply={() => setReplyTo(reply)}
                         onMarkSolution={() => onMarkSolution(child)}
                         theme={theme}
@@ -498,7 +539,7 @@ export function PostDetailScreen() {
 
 function PostHeader({ post, theme }: { post: ForumPostItem; theme: Theme }) {
   const name = post.author?.name ?? 'Deleted user';
-  const staff = roleBadge(post.author?.role);
+  const badge = authorBadge(post.author);
   const meta = [timeAgo(post.createdAt), post.updatedAt !== post.createdAt ? 'edited' : null]
     .filter(Boolean)
     .join(' · ');
@@ -510,7 +551,7 @@ function PostHeader({ post, theme }: { post: ForumPostItem; theme: Theme }) {
           <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
             {name}
           </Text>
-          {staff ? <Badge label={staff} /> : null}
+          {badge ? <Badge label={badge} /> : null}
         </View>
         <Text variant="caption" tone="muted">
           {meta}
@@ -632,13 +673,52 @@ function PostEditor({
   );
 }
 
+/** Admin action under a post or reply. */
+function VerifyButton({
+  verified,
+  busy,
+  subject,
+  onPress,
+  theme,
+}: {
+  verified: boolean;
+  busy: boolean;
+  subject: string;
+  onPress: () => void;
+  theme: Theme;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={busy}
+      accessibilityRole="button"
+      accessibilityLabel={verified ? `Remove verification from ${subject}` : `Verify ${subject}`}
+      accessibilityState={{ disabled: busy, busy }}
+      hitSlop={6}
+      style={{
+        minHeight: 32,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: theme.spacing.one,
+        paddingHorizontal: theme.spacing.two,
+        opacity: busy ? 0.5 : 1,
+      }}
+    >
+      <BadgeCheck size={14} color={theme.colors.foreground} />
+      <Text variant="label">{verified ? 'Remove verification' : 'Verify'}</Text>
+    </Pressable>
+  );
+}
+
 function ReplyRow({
   reply,
   nested,
   isPostAuthor,
   canMarkSolution,
   marking,
+  verifying,
   onUpvote,
+  onToggleVerified,
   onReply,
   onMarkSolution,
   theme,
@@ -648,12 +728,16 @@ function ReplyRow({
   isPostAuthor: boolean;
   canMarkSolution: boolean;
   marking: boolean;
-  onUpvote: () => void;
+  verifying: boolean;
+  /** Left out on your own replies. */
+  onUpvote?: () => void;
+  /** Admins only. */
+  onToggleVerified?: () => void;
   onReply: () => void;
   onMarkSolution: () => void;
   theme: Theme;
 }) {
-  const staff = roleBadge(reply.author.role);
+  const badge = authorBadge(reply.author);
   return (
     <View
       style={[
@@ -673,7 +757,9 @@ function ReplyRow({
           <Text variant="label" numberOfLines={1} style={{ flexShrink: 1 }}>
             {reply.author.name}
           </Text>
-          {staff ? <Badge label={staff} /> : isPostAuthor ? <Badge label="Author" /> : null}
+          {badge ? <Badge label={badge} /> : null}
+          {isPostAuthor ? <Badge label="Author" /> : null}
+          {reply.verifiedAt ? <VerifiedBadge /> : null}
           <Text variant="caption" tone="muted">
             {timeAgo(reply.createdAt)}
           </Text>
@@ -710,6 +796,15 @@ function ReplyRow({
               Reply
             </Text>
           </Pressable>
+          {onToggleVerified ? (
+            <VerifyButton
+              verified={!!reply.verifiedAt}
+              busy={verifying}
+              subject={`${reply.author.name}’s reply`}
+              onPress={onToggleVerified}
+              theme={theme}
+            />
+          ) : null}
           {canMarkSolution ? (
             <Pressable
               onPress={onMarkSolution}

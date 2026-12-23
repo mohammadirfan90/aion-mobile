@@ -105,7 +105,7 @@ export function CommunityScreen() {
     <PostCard
       post={item}
       onPress={() => router.push(`/(app)/forum/${item.id}` as Href)}
-      onUpvote={() => onUpvote(item.id)}
+      onUpvote={item.userId === me.id ? undefined : () => onUpvote(item.id)}
     />
   );
 

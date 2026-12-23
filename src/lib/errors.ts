@@ -34,6 +34,9 @@ export type FriendlyErrorCode =
   | 'UNSUPPORTED_MEDIA_TYPE'
   | 'UPLOAD_FAILED'
   | 'FORUM_POST_NOT_FOUND'
+  | 'FORUM_REPLY_NOT_FOUND'
+  | 'CANNOT_VOTE_OWN_CONTENT'
+  | 'CANNOT_ACCEPT_OWN_REPLY'
   | 'TICKET_NOT_FOUND'
   | 'CERTIFICATE_NOT_FOUND'
   | 'INVALID_CREDENTIALS'
@@ -76,6 +79,9 @@ const messages: Record<FriendlyErrorCode, string> = {
   UNSUPPORTED_MEDIA_TYPE: 'That file type isn’t supported.',
   UPLOAD_FAILED: 'The upload failed. Please try again.',
   FORUM_POST_NOT_FOUND: 'This post was removed or doesn’t exist.',
+  FORUM_REPLY_NOT_FOUND: 'This reply was removed or doesn’t exist.',
+  CANNOT_VOTE_OWN_CONTENT: 'You can’t upvote your own post or reply.',
+  CANNOT_ACCEPT_OWN_REPLY: 'You can’t accept your own reply as the solution.',
   TICKET_NOT_FOUND: 'We couldn’t find this ticket.',
   CERTIFICATE_NOT_FOUND: 'No certificate found for this code.',
   INVALID_CREDENTIALS: 'Incorrect email or password.',

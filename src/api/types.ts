@@ -618,6 +618,8 @@ export interface ForumAuthor {
   name: string | null;
   avatarUrl: string | null;
   role: string | null;
+  /** Finished the course the discussion is linked to. */
+  completedCourse?: boolean;
 }
 
 /** `GET /forum/posts`, `GET /forum/posts/{id}` */
@@ -638,6 +640,8 @@ export interface ForumPostItem {
   upvotesCount: number;
   repliesCount: number;
   lastReplyAt: Timestamp | null;
+  /** When an instructor verified it. Missing on servers without verification. */
+  verifiedAt?: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
   author: ForumAuthor | null;
@@ -668,7 +672,7 @@ export interface ForumPostsPage {
   total: number;
 }
 
-/** `GET /forum/posts/{id}/replies`: flat, solution first, then oldest first. */
+/** `GET /forum/posts/{id}/replies`: flat, ordered by solution, verified, upvotes, then oldest first. */
 export interface ForumReplyItem {
   id: UUID;
   postId: UUID;
@@ -677,9 +681,10 @@ export interface ForumReplyItem {
   content: string;
   isSolution: boolean;
   upvotesCount: number;
+  verifiedAt?: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
-  author: { id: UUID; name: string; avatarUrl: string | null; role: string };
+  author: { id: UUID; name: string; avatarUrl: string | null; role: string; completedCourse?: boolean };
   hasUpvoted: boolean;
 }
 
@@ -709,6 +714,11 @@ export interface CreateForumReplyBody {
 }
 
 /** Both upvote endpoints toggle and return the new state. */
+/** `POST /forum/{posts|replies}/{id}/verify` (admin) */
+export interface VerifyResult {
+  verifiedAt: Timestamp | null;
+}
+
 export interface UpvoteResult {
   upvoted: boolean;
   count: number;

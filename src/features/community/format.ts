@@ -61,6 +61,13 @@ export function excerpt(markdown: string, max = 160): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
+/** Why the author may be worth trusting: staff first, then having finished the linked course. */
+export function authorBadge(
+  author: { role: string | null; completedCourse?: boolean } | null | undefined,
+): string | null {
+  return roleBadge(author?.role) ?? (author?.completedCourse ? 'Completed this course' : null);
+}
+
 /** Staff roles get a badge next to the author's name. */
 export function roleBadge(role: string | null | undefined): string | null {
   if (role === 'admin' || role === 'instructor') return 'Instructor';

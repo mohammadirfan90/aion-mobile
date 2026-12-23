@@ -46,6 +46,7 @@ import {
   fetchLinkedLesson,
   FORUM_PAGE_SIZE,
   markReplySolution,
+  setForumVerified,
   togglePostUpvote,
   toggleReplyUpvote,
   updateForumPost,
@@ -293,6 +294,24 @@ export function useReplyUpvote(postId: UUID) {
     },
     onSuccess: (res, replyId) => {
       patch(replyId, (r) => ({ ...r, hasUpvoted: res.upvoted, upvotesCount: res.count }));
+    },
+  });
+}
+
+/** Admin only: verifies the post (`replyId` null) or one of its replies. */
+export function useSetVerified(postId: UUID) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ replyId, verified }: { replyId: UUID | null; verified: boolean }) =>
+      replyId ? setForumVerified('replies', replyId, verified) : setForumVerified('posts', postId, verified),
+    onSuccess: ({ verifiedAt }, { replyId }) => {
+      if (replyId) {
+        qc.setQueryData<ForumReplyItem[]>(qk.forum.replies(postId), (list) =>
+          list?.map((r) => (r.id === replyId ? { ...r, verifiedAt } : r)),
+        );
+      } else {
+        patchPost(qc, postId, (p) => ({ ...p, verifiedAt }));
+      }
     },
   });
 }

@@ -28,6 +28,7 @@ import type {
   UpdateForumPostBody,
   UploadedMedia,
   UpvoteResult,
+  VerifyResult,
   UUID,
 } from '@/api/types';
 import { env } from '@/lib/env';
@@ -44,6 +45,7 @@ import {
   getMockForumStats,
   listMockForumPosts,
   markMockSolution,
+  setMockVerified,
   toggleMockPostUpvote,
   toggleMockReplyUpvote,
   updateMockForumPost,
@@ -151,6 +153,16 @@ export async function markReplySolution(replyId: UUID, postId: UUID): Promise<{ 
     method: 'POST',
     body: { postId },
   });
+}
+
+/** Admin only: marks a post or reply as verified, or removes the mark. */
+export async function setForumVerified(
+  target: 'posts' | 'replies',
+  id: UUID,
+  verified: boolean,
+): Promise<VerifyResult> {
+  if (env.useMocks) return mock(() => setMockVerified(target, id, verified, mockViewer().role));
+  return request<VerifyResult>(`/forum/${target}/${id}/verify`, { method: 'POST', body: { verified } });
 }
 
 /** Uploads the post image (`folder=forum`), reporting progress from 0 to 1. */

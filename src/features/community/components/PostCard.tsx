@@ -13,7 +13,8 @@ import { Skeleton } from '@/components/ui/Skeleton';
 import { Text } from '@/components/ui/Text';
 import { useTheme } from '@/theme';
 
-import { categoryLabel, excerpt, roleBadge, timeAgo } from '../format';
+import { authorBadge, categoryLabel, excerpt, timeAgo } from '../format';
+import { VerifiedBadge } from './VerifiedBadge';
 import { ReplyCountPill, UpvotePill } from './VoteButton';
 
 export function CategoryTag({ category }: { category: string }) {
@@ -41,18 +42,19 @@ export function PostCard({
 }: {
   post: ForumPostItem;
   onPress: () => void;
-  onUpvote: () => void;
+  /** Left out on your own posts, which you can’t upvote. */
+  onUpvote?: () => void;
 }) {
   const theme = useTheme();
   const name = post.author?.name ?? 'Deleted user';
-  const staff = roleBadge(post.author?.role);
+  const badge = authorBadge(post.author);
   const body = excerpt(post.content);
   return (
     <Card padded={false}>
       <Pressable
         onPress={onPress}
         accessibilityRole="button"
-        accessibilityLabel={`${post.isPinned ? 'Pinned. ' : ''}${post.title}, by ${name}, ${categoryLabel(post.category)}${post.isSolved ? ', solved' : ''}`}
+        accessibilityLabel={`${post.isPinned ? 'Pinned. ' : ''}${post.title}, by ${name}, ${categoryLabel(post.category)}${post.isSolved ? ', solved' : ''}${post.verifiedAt ? ', verified by instructor' : ''}`}
         style={({ pressed }) => ({
           padding: theme.spacing.four,
           gap: theme.spacing.three,
@@ -66,7 +68,7 @@ export function PostCard({
               <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {name}
               </Text>
-              {staff ? <Badge label={staff} /> : null}
+              {badge ? <Badge label={badge} /> : null}
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: theme.spacing.one }}>
               <Text variant="caption" tone="muted">
@@ -95,7 +97,7 @@ export function PostCard({
           </Text>
         ) : null}
 
-        {post.course || post.isSolved ? (
+        {post.course || post.isSolved || post.verifiedAt ? (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: theme.spacing.two }}>
             {post.isSolved ? (
               <View
@@ -115,6 +117,7 @@ export function PostCard({
                 </Text>
               </View>
             ) : null}
+            {post.verifiedAt ? <VerifiedBadge /> : null}
             {post.course ? (
               <View
                 style={{
